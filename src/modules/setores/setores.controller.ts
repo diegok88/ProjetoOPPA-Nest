@@ -71,7 +71,7 @@ export class SetoresController {
 
   // CONTADOR DE REGISTROS TOTAIS, ATIVOS E INATIVOS
   @Get('counter')
-  @Roles(ROLES.ASN1)
+  @Roles(ROLES.ASN1, ROLES.ADN1)
   async counter(): Promise<ResponseSetoresContadorDto> {
     const contador = await this.setoresService.counter();
     return plainToInstance(ResponseSetoresContadorDto, contador);
