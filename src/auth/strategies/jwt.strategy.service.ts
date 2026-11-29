@@ -23,7 +23,6 @@ export class JwtStrategyService extends PassportStrategy(Strategy) {
       ignoreExpiration: false,
       secretOrKey: config.getOrThrow<string>('JWT_SECRET'),
     });
-    this.logger.log('JWT_SECRET carregado:', process.env.JWT_SECRET);
   }
 
   async validate(payload: JwtPayload): Promise<AuthUser> {

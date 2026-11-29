@@ -1,9 +1,11 @@
 import type { CookieOptions } from 'express';
 
+const isProd = process.env.NODE_ENV === 'production';
+
 const baseCookie = (): CookieOptions => ({
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax',
+  secure: isProd,
+  sameSite: isProd ? 'none' : 'lax',
   path: '/',
 });
 

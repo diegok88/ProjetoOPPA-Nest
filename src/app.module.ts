@@ -98,11 +98,4 @@ import { SolicitacoesModule } from './web-socket/solicitacoes/solicitacoes.modul
 })
 export class AppModule {}
 
-/*
-- adicionado:
-{ provide: APP_GUARD, useClass: HttpRolesGuard },
-validate: (env: Record<string, unknown>) => {
-  if (!env.JWT_SECRET) throw new Error('JWT_SECRET não definido no .env');
-  return env;
-},
-*/
+
