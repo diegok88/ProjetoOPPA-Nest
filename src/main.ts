@@ -5,6 +5,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { NestFactory, Reflector } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import helmet from 'helmet';
@@ -13,7 +14,11 @@ import { CORS_ORIGINS } from './config/cors-origins';
 async function bootstrap(): Promise<void> {
   const logger = new Logger('bootstrap');
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Render fica atrás de proxy: sem isso, req.ip e req.secure ficam errados
+  app.set('trust proxy', 1);
+
   // CONTROLA A ENTRADA DE DADOS DA REQUISIÇÃO
   app.useGlobalPipes(
     new ValidationPipe({
@@ -46,16 +51,18 @@ async function bootstrap(): Promise<void> {
   app.enableCors({
     origin: CORS_ORIGINS,
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], // adicionados
-    allowedHeaders: ['Content-Type', 'Authorization'], // adicionados
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   });
+
+  // Encerra conexões e cron jobs corretamente no SIGTERM do Render
   app.enableShutdownHooks();
 
   const port = process.env.PORT ?? 3000;
-  const httpAdapter = app.getHttpAdapter().getInstance();
-  httpAdapter.set('trust proxy', 1);
   await app.listen(port, '0.0.0.0');
-  logger.log(`🚀 Backend rodando em <http://localhost>:${port}`);
+  logger.log(
+    `🚀 Backend rodando em ${process.env.RENDER_EXTERNAL_URL ?? 'http://localhost'}:${port}`,
+  );
   logger.log(`🔌 WebSocket disponível em ws://localhost:${port}/estado-ativo`);
 }
 
