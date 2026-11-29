@@ -9,10 +9,6 @@ import {
   TipoPenalidade,
   TipoTurno,
 } from '@/generated/prisma/client';
-import {
-  AlocacaoAtivaComRelacoes,
-  alocacaoAtivaInclude,
-} from '@/modules/alocacao/entities/alocacao.entity';
 import { obterJanelaTurnoAnterior } from '@/modules/gerador-turno/anexos/janela.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import { TYPES_NOTICES } from '@/utils/types-notices.cosnt';

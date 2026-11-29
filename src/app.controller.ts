@@ -9,4 +9,13 @@ export class AppController {
   getHello(): string {
     return this.appService.getHello();
   }
+
+  @Get('health')
+  async health() {
+    return {
+      status: 'ok',
+      uptime: process.uptime(),
+      ts: new Date().toISOString(),
+    };
+  }
 }
