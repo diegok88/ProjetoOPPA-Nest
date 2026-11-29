@@ -9,7 +9,9 @@ describe('EficienciaOperacionalService', () => {
       providers: [EficienciaOperacionalService],
     }).compile();
 
-    service = module.get<EficienciaOperacionalService>(EficienciaOperacionalService);
+    service = module.get<EficienciaOperacionalService>(
+      EficienciaOperacionalService,
+    );
   });
 
   it('should be defined', () => {

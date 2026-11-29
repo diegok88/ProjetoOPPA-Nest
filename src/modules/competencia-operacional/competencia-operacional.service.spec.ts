@@ -9,7 +9,9 @@ describe('CompetenciaOperacionalService', () => {
       providers: [CompetenciaOperacionalService],
     }).compile();
 
-    service = module.get<CompetenciaOperacionalService>(CompetenciaOperacionalService);
+    service = module.get<CompetenciaOperacionalService>(
+      CompetenciaOperacionalService,
+    );
   });
 
   it('should be defined', () => {

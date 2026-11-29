@@ -632,7 +632,7 @@ export class SolicitacoesService {
           descricao: tag.descricao ?? null,
           estado: null,
           setorId,
-          setorDescricao: setorId ? nomeSetor.get(setorId) ?? null : null,
+          setorDescricao: setorId ? (nomeSetor.get(setorId) ?? null) : null,
           solicitadoId,
         });
       }

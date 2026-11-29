@@ -11,7 +11,9 @@ describe('EficienciaOperacionalController', () => {
       providers: [EficienciaOperacionalService],
     }).compile();
 
-    controller = module.get<EficienciaOperacionalController>(EficienciaOperacionalController);
+    controller = module.get<EficienciaOperacionalController>(
+      EficienciaOperacionalController,
+    );
   });
 
   it('should be defined', () => {

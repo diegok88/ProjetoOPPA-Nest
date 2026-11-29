@@ -4,7 +4,7 @@ import { TipoEstadoJornada } from '@/generated/prisma/enums';
 
 export type ConsultaConfig = Omit<
   Prisma.ControleJornadaFindManyArgs,
-  'where' | 'skip' | 'take' | 'cursor' 
+  'where' | 'skip' | 'take' | 'cursor'
 >;
 
 /* Consulta de dados das relações*/

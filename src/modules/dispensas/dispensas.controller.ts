@@ -26,6 +26,7 @@ import {
   ResponseAlertDispensaDto,
   ResponseDispensaContadorDto,
   ResponseDispensaDto,
+  ResponseDispensaRelacaoDto,
 } from './dto/response-dispensas.dto';
 import { HttpJwtGuard } from '@/auth/guards/http-jwt.guard';
 import { HttpRolesGuard } from '@/auth/guards/http-roles.guard';
@@ -48,9 +49,9 @@ export class DispensasController {
   @Roles(ROLES.ASN1, ROLES.ADN1, ROLES.GER1, ROLES.SUP1)
   async findAll(
     @Query() query: QueryDispensaFilterDto,
-  ): Promise<ResponseDispensaDto[]> {
+  ): Promise<ResponseDispensaRelacaoDto[]> {
     const dados = await this.dispensasService.findAll(query);
-    return plainToInstance(ResponseDispensaDto, dados);
+    return plainToInstance(ResponseDispensaRelacaoDto, dados);
   }
 
   @Get('check-date')
@@ -75,9 +76,9 @@ export class DispensasController {
   @Roles(ROLES.ASN1, ROLES.ADN1, ROLES.GER1, ROLES.SUP1)
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<ResponseDispensaDto> {
+  ): Promise<ResponseDispensaRelacaoDto> {
     const dado = await this.dispensasService.findOne(id);
-    return plainToInstance(ResponseDispensaDto, dado);
+    return plainToInstance(ResponseDispensaRelacaoDto, dado);
   }
 
   @Patch(':id')

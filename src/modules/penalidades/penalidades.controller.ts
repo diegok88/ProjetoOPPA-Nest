@@ -25,6 +25,7 @@ import {
   ResponseAlertPenalidadeDto,
   ResponsePenalidadeContadorDto,
   ResponsePenalidadeDto,
+  ResponsePenalidadeRelacoesDto,
 } from './dto/response-penalidades.dto';
 import { HttpJwtGuard } from '@/auth/guards/http-jwt.guard';
 import { HttpRolesGuard } from '@/auth/guards/http-roles.guard';
@@ -47,9 +48,9 @@ export class PenalidadesController {
   @Roles(ROLES.ASN1, ROLES.ADN1, ROLES.GER1, ROLES.SUP1)
   async findAll(
     @Query() query: QueryPenalidadeFilterDto,
-  ): Promise<ResponsePenalidadeDto[]> {
+  ): Promise<ResponsePenalidadeRelacoesDto[]> {
     const dados = await this.penalidadesService.findAll(query);
-    return plainToInstance(ResponsePenalidadeDto, dados);
+    return plainToInstance(ResponsePenalidadeRelacoesDto, dados);
   }
 
   @Get('check-date')
@@ -75,9 +76,9 @@ export class PenalidadesController {
   @Roles(ROLES.ASN1, ROLES.ADN1, ROLES.GER1, ROLES.SUP1)
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<ResponsePenalidadeDto> {
+  ): Promise<ResponsePenalidadeRelacoesDto> {
     const dado = await this.penalidadesService.findOne(id);
-    return plainToInstance(ResponsePenalidadeDto, dado);
+    return plainToInstance(ResponsePenalidadeRelacoesDto, dado);
   }
 
   @Patch(':id')

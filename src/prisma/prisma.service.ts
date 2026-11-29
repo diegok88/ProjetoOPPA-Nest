@@ -69,6 +69,7 @@ export class PrismaService
       'TagAtivo',
       'Falhas',
       'Solucoes',
+      'EficienciaOperacional',
     ];
 
     this.extended = this.$extends({

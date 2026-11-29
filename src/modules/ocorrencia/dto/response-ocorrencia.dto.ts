@@ -8,7 +8,6 @@ export class ResponseOcorrenciaFalhaDto {
 
 export class ResponseOcorrenciaDto {
   @Expose() id!: string;
-  @Expose() estadoAtivoId!: string;
   @Expose() falhaId!: string;
   @Expose() solucaoId!: string;
   @Expose() tipoOcorrencia!: string;

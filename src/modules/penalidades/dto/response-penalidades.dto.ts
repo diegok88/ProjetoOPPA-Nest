@@ -1,4 +1,10 @@
-import { Expose } from 'class-transformer';
+import { Expose, Type } from 'class-transformer';
+
+export class ResponsePenalidadeUsuarioDto {
+  @Expose() id!: string;
+  @Expose() nome!: string;
+  @Expose() cracha!: number;
+}
 
 export class ResponsePenalidadeDto {
   @Expose() id!: string;
@@ -11,6 +17,16 @@ export class ResponsePenalidadeDto {
   @Expose() justificativa?: string;
   @Expose() situacaoPenalidade!: string;
   @Expose() status!: boolean;
+}
+
+export class ResponsePenalidadeRelacoesDto extends ResponsePenalidadeDto {
+  @Expose()
+  @Type(() => ResponsePenalidadeUsuarioDto)
+  colaborador!: ResponsePenalidadeUsuarioDto;
+
+  @Expose()
+  @Type(() => ResponsePenalidadeUsuarioDto)
+  gestor!: ResponsePenalidadeUsuarioDto;
 }
 
 export class ResponsePenalidadeContadorDto {

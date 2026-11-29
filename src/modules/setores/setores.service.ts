@@ -51,7 +51,7 @@ export class SetoresService {
   */
   async findAll(query: QuerySetoresDto): Promise<Setores[]> {
     try {
-      const { campos, ...filtros } = query ?? {}; 
+      const { campos, ...filtros } = query ?? {};
 
       const condicao: Prisma.SetoresWhereInput = {};
       if (filtros.codigo) condicao.codigo = filtros.codigo;
@@ -77,7 +77,7 @@ export class SetoresService {
       this.logger.error(TYPES_NOTICES.SERVICE_FAILURE, ' - FINDALL');
       throw error;
     }
-  } 
+  }
 
   /* FUNÇÃO CONTADOR DE REGISTROS SENDO O TOTAL, ATIVOS E INATIVOS */
   async counter(): Promise<Contador> {

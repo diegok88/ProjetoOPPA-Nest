@@ -66,7 +66,7 @@ export class ControleJornadaController {
   async findOneFirst(
     @Query() query: QueryControleJornadaFilterDto,
   ): Promise<ResponseControleJornadaDto> {
-    const registro = await this.controleJornadaService.findOneFirst(query)
+    const registro = await this.controleJornadaService.findOneFirst(query);
     return plainToInstance(ResponseControleJornadaDto, registro);
   }
 

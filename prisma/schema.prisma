@@ -71,7 +71,7 @@ model Usuario {
   competenciaComoOperador     CompetenciaOperacional[] @relation("operador")
   alocacaoComoOperador        AlocacaoOperacional[]    @relation("operador")
   alocacaoComoGestor          AlocacaoOperacional[]    @relation("gestor")
-  eficienciaComoOperador      EficienciaOperacional[]  @relation("usuario")
+  eficienciaOperacional       EficienciaOperacional[]  @relation("Eficiencia_Usuario")
 
   @@map("usuario")
 }
@@ -190,10 +190,10 @@ model ControleJornada {
   codigo        Int               @default(autoincrement())
   usuarioId     String
   colaborador   Usuario           @relation("colaborador", fields: [usuarioId], references: [id])
-  tipoJornada   TipoJornada
+  tipoJornada   TipoJornada?
   estadoJornada TipoEstadoJornada
   dataRegistro  DateTime
-  tagAtivoId    String
+  tagAtivoId    String?
   status        Boolean           @default(true)
 
   @@map("controle_jornada")
@@ -251,7 +251,7 @@ model Setores {
   @@map("setores")
 }
 
-model CompetenciaSetorial { 
+model CompetenciaSetorial {
   id            String    @id @default(uuid())
   codigo        Int       @default(autoincrement())
   colaboradorId String
@@ -326,7 +326,8 @@ model AlocacaoOperacional {
   situacao     SituacaoAlocacao @default(DISPONIVEL)
   status       Boolean          @default(true)
 
-  estadoAtivo EstadoAtivo[] @relation("estado_ativo") 
+  estadoAtivo         EstadoAtivo[]           @relation("estado_ativo")
+  alocacaoOperacional EficienciaOperacional[] @relation("Eficiencia_Alocacao")
 
   @@map("alocacao_operacional")
 }
@@ -353,13 +354,14 @@ model EstadoAtivo {
   alocacaoOperacional AlocacaoOperacional @relation("estado_ativo", fields: [alocacaoId], references: [id])
   tagAtivoId          String
   tagAtivo            TagAtivo            @relation("tag_ativo", fields: [tagAtivoId], references: [id])
+  ocorrenciaId        String?
+  ocorrencia          Ocorrencia?         @relation("ocorrencia", fields: [ocorrenciaId], references: [id])
   tipoEstado          TipoEstadoAtivo
   dataInicial         DateTime            @default(now())
   dataFinal           DateTime?
   duracao             Int?
+  statusSistema       Boolean             @default(false)
   status              Boolean             @default(true)
-
-  ocorrencia Ocorrencia? @relation("ocorrencia")
 
   @@map("estado_ativo")
 }
@@ -373,8 +375,6 @@ enum TipoEstadoAtivo {
 model Ocorrencia {
   id                     String             @id @default(uuid())
   codigo                 Int                @default(autoincrement())
-  estadoAtivoId          String             @unique
-  estadoAtivo            EstadoAtivo        @relation("ocorrencia", fields: [estadoAtivoId], references: [id])
   falhaId                String?
   falhas                 Falhas?            @relation("falhas", fields: [falhaId], references: [id])
   solucaoId              String?
@@ -391,6 +391,7 @@ model Ocorrencia {
   status                 Boolean            @default(true)
 
   fluxoOcorrencia FluxoOcorrencia[] @relation("ocorrencia")
+  estadoAtivo     EstadoAtivo[]     @relation("ocorrencia")
 
   @@map("ocorrencia")
 }
@@ -512,36 +513,39 @@ model Solucoes {
 }
 
 model EficienciaOperacional {
-  id                   String   @id @default(uuid())
-  codigo               Int      @unique @default(autoincrement())
-  operadorId           String
-  operador             Usuario  @relation("usuario", fields: [operadorId], references: [id])
-  dataRegistro         DateTime @default(now())
-  eficProduzindo       Int?
-  eficFalha            Int?
-  eficParada           Int?
-  eficFalta            Int?
-  eficAtraso           Int?
-  eficAntecipado       Int?
-  eficSuspensao        Int?
-  eficAdvertencia      Int?
-  eficOrientacao       Int?
-  eficRecusado         Int?
-  eficAceito           Int?
-  eficErroFalha        Int?
-  eficTempoFalha       Int?
-  eficTempoAtividade   Int?
-  eficOcorCausaOperRes Int?
-  eficOcorCausaMantRes Int?
-  eficOcorCausaQualRes Int?
-  eficOcorOper         Int?
-  eficOcorSup          Int?
-  eficOcorMan          Int?
-  eficCompOper         Int?
-  eficTempEmp          Int?
-  eficTotal            Decimal? @db.Decimal(5, 2)
-  statusDispFolg       Boolean  @default(false)
-  status               Boolean  @default(true)
+  id                   String              @id @default(uuid())
+  codigo               Int                 @unique @default(autoincrement())
+  alocacaoId           String
+  alocacao             AlocacaoOperacional @relation("Eficiencia_Alocacao", fields: [alocacaoId], references: [id])
+  operadorId           String?
+  operador             Usuario?            @relation("Eficiencia_Usuario", fields: [operadorId], references: [id])
+  dataRegistro         DateTime            @default(now())
+  eficProduzindo       Int? //--//
+  eficFalha            Int? //--//
+  eficParada           Int? //--//
+  eficConforme         Int? //--//
+  eficFalta            Int? //--//
+  eficAtraso           Int? //--//
+  eficAntecipado       Int? //--//
+  eficSuspensao        Int? //--//
+  eficAdvertencia      Int? //--//
+  eficOrientacao       Int? //--//
+  eficRecusado         Int? //--//
+  eficAceito           Int? //--//
+  eficErroFalha        Int? // Quantidade de inserção incorreta da falha
+  eficTempoFalha       Int? // Tempo médio para inserir a falha
+  eficTempoAtividade   Int? // Tempo médio para execução da atividade no fluxo de ocorrencia
+  eficOcorCausaOperRes Int? //
+  eficOcorCausaMantRes Int? //
+  eficOcorCausaQualRes Int? //
+  eficOcorOper         Int? //
+  eficOcorSup          Int? //
+  eficOcorMan          Int? //
+  eficCompOper         Int? //
+  eficTempEmp          Int? //
+  eficTotal            Decimal?            @db.Decimal(5, 2)
+  statusDispFolg       Boolean             @default(false)
+  status               Boolean             @default(true)
 
   @@map("eficiencia_operacional")
 }

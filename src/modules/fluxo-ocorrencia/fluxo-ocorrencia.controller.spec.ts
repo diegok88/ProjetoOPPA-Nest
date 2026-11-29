@@ -11,7 +11,9 @@ describe('FluxoOcorrenciaController', () => {
       providers: [FluxoOcorrenciaService],
     }).compile();
 
-    controller = module.get<FluxoOcorrenciaController>(FluxoOcorrenciaController);
+    controller = module.get<FluxoOcorrenciaController>(
+      FluxoOcorrenciaController,
+    );
   });
 
   it('should be defined', () => {

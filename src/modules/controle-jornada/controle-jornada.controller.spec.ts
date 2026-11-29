@@ -11,7 +11,9 @@ describe('ControleJornadaController', () => {
       providers: [ControleJornadaService],
     }).compile();
 
-    controller = module.get<ControleJornadaController>(ControleJornadaController);
+    controller = module.get<ControleJornadaController>(
+      ControleJornadaController,
+    );
   });
 
   it('should be defined', () => {

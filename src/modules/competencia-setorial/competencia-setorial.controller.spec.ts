@@ -11,7 +11,9 @@ describe('CompetenciaSetorialController', () => {
       providers: [CompetenciaSetorialService],
     }).compile();
 
-    controller = module.get<CompetenciaSetorialController>(CompetenciaSetorialController);
+    controller = module.get<CompetenciaSetorialController>(
+      CompetenciaSetorialController,
+    );
   });
 
   it('should be defined', () => {

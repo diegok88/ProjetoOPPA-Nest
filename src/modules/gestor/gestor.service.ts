@@ -136,6 +136,7 @@ export class GestorService {
       }
 
       const listar: Gestor[] = await client.gestor.findMany(opcoes);
+      this.logger.debug(listar);
 
       if (listar.length === 0) {
         this.logger.warn(TYPES_NOTICES.EMPTY_LIST);

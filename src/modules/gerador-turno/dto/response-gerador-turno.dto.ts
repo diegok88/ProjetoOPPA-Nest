@@ -1,5 +1,5 @@
 import { Expose } from 'class-transformer';
-import type { TurnoVigente } from '@/utils/turno.util';
+import type { TurnoVigente } from '@/modules/gerador-turno/anexos/turno.util';
 
 export class ResponseTurnoDto {
   @Expose() turno!: TurnoVigente;

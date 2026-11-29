@@ -7,7 +7,11 @@ import {
 import { CreatePenalidadeDto } from './dto/create-penalidade.dto';
 import { UpdatePenalidadeDto } from './dto/update-penalidade.dto';
 import { PrismaService } from '@/prisma/prisma.service';
-import { Penalidade, PenalidadeListagem } from './entities/penalidade.entity';
+import {
+  Penalidade,
+  PenalidadeListagem,
+  PenalidadeRelacoes,
+} from './entities/penalidade.entity';
 import { TYPES_NOTICES } from '@/utils/types-notices.cosnt';
 import {
   Acao,
@@ -241,6 +245,10 @@ export class PenalidadesService {
 
       const INCLUDES: Record<string, Prisma.PenalidadeInclude> = {
         todos_relacoes: { colaborador: true, gestor: true },
+        todos_parcial: {
+          colaborador: { select: { nome: true, cracha: true } },
+          gestor: { select: { nome: true, cracha: true } },
+        },
         colaborador: { colaborador: true },
         gestor: { gestor: true },
         usuario_parcial: {
@@ -366,11 +374,12 @@ export class PenalidadesService {
   async findOne(
     id: string,
     tx?: Prisma.TransactionClient,
-  ): Promise<Penalidade> {
+  ): Promise<PenalidadeRelacoes> {
     try {
       const client = tx ?? this.prisma.client;
       const buscar = await client.penalidade.findUnique({
         where: { id: id },
+        include: { colaborador: true, gestor: true },
       });
 
       if (!buscar) {

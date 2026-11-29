@@ -7,4 +7,3 @@ export type EmpresaRelacao = Prisma.EmpresaGetPayload<{
     contadorCracha: true;
   };
 }>;
-

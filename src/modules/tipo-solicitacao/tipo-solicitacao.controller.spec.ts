@@ -11,7 +11,9 @@ describe('TipoSolicitacaoController', () => {
       providers: [TipoSolicitacaoService],
     }).compile();
 
-    controller = module.get<TipoSolicitacaoController>(TipoSolicitacaoController);
+    controller = module.get<TipoSolicitacaoController>(
+      TipoSolicitacaoController,
+    );
   });
 
   it('should be defined', () => {

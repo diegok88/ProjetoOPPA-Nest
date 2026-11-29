@@ -31,10 +31,6 @@ export class QueryOcorrenciaFilterDto {
 
   @IsOptional()
   @IsUUID('all', { message: 'Falha id inválida.' })
-  estadoAtivoId?: string;
-
-  @IsOptional()
-  @IsUUID('all', { message: 'Falha id inválida.' })
   tagAtivoId?: string;
 
   @IsOptional()

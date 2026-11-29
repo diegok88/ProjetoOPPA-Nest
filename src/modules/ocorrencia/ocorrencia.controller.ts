@@ -59,7 +59,7 @@ export class OcorrenciaController {
   }
 
   @Get(':id')
-  @Roles(ROLES.ASN1)
+  @Roles(ROLES.ASN1, ROLES.TER1)
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ResponseOcorrenciaDto> {

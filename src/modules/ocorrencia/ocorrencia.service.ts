@@ -85,9 +85,8 @@ export class OcorrenciaService {
   ): Prisma.OcorrenciaWhereInput {
     const condicao: Prisma.OcorrenciaWhereInput = {};
     if (filtros.codigo) condicao.codigo = filtros.codigo;
-    if (filtros.estadoAtivoId) condicao.estadoAtivoId = filtros.estadoAtivoId;
     if (filtros.tagAtivoId)
-      condicao.estadoAtivo = { tagAtivoId: filtros.tagAtivoId };
+      condicao.estadoAtivo = { some: { tagAtivoId: filtros.tagAtivoId } };
     if (filtros.falhaId) condicao.falhaId = filtros.falhaId;
     if (filtros.solucaoId) condicao.solucaoId = filtros.solucaoId;
     if (filtros.tipoOcorrencia)

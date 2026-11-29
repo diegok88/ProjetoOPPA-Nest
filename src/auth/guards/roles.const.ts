@@ -49,8 +49,8 @@ export function decomporPerfil(perfil: PerfilRef): {
   nivel: string;
 } {
   const descricaoBruta =
-    typeof perfil === 'string' ? perfil : perfil?.descricao ?? '';
-  const nivelBruto = typeof perfil === 'string' ? '' : perfil?.nivel ?? '';
+    typeof perfil === 'string' ? perfil : (perfil?.descricao ?? '');
+  const nivelBruto = typeof perfil === 'string' ? '' : (perfil?.nivel ?? '');
 
   const descricaoNormalizada = normalizar(descricaoBruta);
   const match = descricaoNormalizada.match(SUFIXO_NIVEL);

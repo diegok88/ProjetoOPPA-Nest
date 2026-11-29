@@ -44,3 +44,23 @@ export type AlocacaoListagem =
   | AlocacaoOperacional
   | AlocacaoOperacionalRelacao
   | AlocacaoOperacionalRelacaoParcial;
+
+// Dados de retorno @schedule() - Eficiencia Operacional
+export const alocacaoAtivaInclude = {
+  operador: {
+    include: {
+      penalidadeComoColaborador: true,
+      dispensaComoColaborador: true,
+      controleJornada: true,
+      fluxoUsuario: true,
+      competenciaComoOperador: true,
+    },
+  },
+  gestor: true,
+  tagAtivo: { include: { ativo: true } },
+  estadoAtivo: { include: { ocorrencia: true } },
+} satisfies Prisma.AlocacaoOperacionalInclude;
+
+export type AlocacaoAtivaComRelacoes = Prisma.AlocacaoOperacionalGetPayload<{
+  include: typeof alocacaoAtivaInclude;
+}>;

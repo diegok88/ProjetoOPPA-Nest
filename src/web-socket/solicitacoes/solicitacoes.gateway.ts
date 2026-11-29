@@ -72,8 +72,7 @@ interface EscopoContadorDto {
 }
 
 type MarcarVisualizadaPayload =
-  | string[]
-  | { ids: string[]; solicitadoId?: string; tagAtivoId?: string };
+  string[] | { ids: string[]; solicitadoId?: string; tagAtivoId?: string };
 
 type CancelarPayload = string | { id: string; solicitanteId?: string };
 type ReabrirPayload = string | { id: string };

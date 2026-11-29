@@ -7,7 +7,11 @@ import {
 import { CreateDispensaDto } from './dto/create-dispensa.dto';
 import { UpdateDispensaDto } from './dto/update-dispensa.dto';
 import { PrismaService } from '@/prisma/prisma.service';
-import { Dispensa, DispensaListagem } from './entities/dispensa.entity';
+import {
+  Dispensa,
+  DispensaListagem,
+  DispensaRelacao,
+} from './entities/dispensa.entity';
 import { TYPES_NOTICES } from '@/utils/types-notices.cosnt';
 
 import {
@@ -225,6 +229,10 @@ export class DispensasService {
 
       const INCLUDES: Record<string, Prisma.DispensaInclude> = {
         todos_relacoes: { colaborador: true, gestor: true },
+        todos_parcial: {
+          colaborador: { select: { id: true, nome: true, cracha: true } },
+          gestor: { select: { id: true, nome: true, cracha: true } },
+        },
         colaborador: { colaborador: true },
         gestor: { gestor: true },
         usuario_parcial: {
@@ -346,11 +354,15 @@ export class DispensasService {
     }
   }
 
-  async findOne(id: string, tx?: Prisma.TransactionClient): Promise<Dispensa> {
+  async findOne(
+    id: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<DispensaRelacao> {
     try {
       const client = tx ?? this.prisma.client;
       const buscar = await client.dispensa.findUnique({
         where: { id: id },
+        include: { colaborador: true, gestor: true },
       });
 
       if (!buscar) {

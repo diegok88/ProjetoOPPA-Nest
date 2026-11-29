@@ -1,5 +1,11 @@
 import { SituacaoDispensa, TipoDispensa } from '@/generated/prisma/enums';
-import { Expose } from 'class-transformer';
+import { Expose, Type } from 'class-transformer';
+
+export class ResponseDispensaUsuarioDto {
+  @Expose() id!: string;
+  @Expose() nome!: string;
+  @Expose() cracha!: number;
+}
 
 export class ResponseDispensaDto {
   @Expose() id!: string;
@@ -11,6 +17,16 @@ export class ResponseDispensaDto {
   @Expose() dataInicial!: Date;
   @Expose() dataFinal!: Date;
   @Expose() status!: boolean;
+}
+
+export class ResponseDispensaRelacaoDto extends ResponseDispensaDto {
+  @Expose()
+  @Type(() => ResponseDispensaUsuarioDto)
+  colaborador!: ResponseDispensaUsuarioDto;
+
+  @Expose()
+  @Type(() => ResponseDispensaUsuarioDto)
+  gestor!: ResponseDispensaUsuarioDto;
 }
 
 export class ResponseDispensaContadorDto {

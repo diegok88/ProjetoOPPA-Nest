@@ -22,7 +22,7 @@ export class ResponseSetoresDto {
 
   @Expose()
   status!: boolean;
-  
+
   @Expose()
   @Type(() => ResponseSetoresEmpresaDto)
   empresa?: ResponseSetoresEmpresaDto;
