@@ -49,7 +49,11 @@ async function bootstrap(): Promise<void> {
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], // adicionados
     allowedHeaders: ['Content-Type', 'Authorization'], // adicionados
   });
+  app.enableShutdownHooks();
+
   const port = process.env.PORT ?? 3000;
+  const httpAdapter = app.getHttpAdapter().getInstance();
+  httpAdapter.set('trust proxy', 1);
   await app.listen(port, '0.0.0.0');
   logger.log(`🚀 Backend rodando em <http://localhost>:${port}`);
   logger.log(`🔌 WebSocket disponível em ws://localhost:${port}/estado-ativo`);
@@ -59,17 +63,3 @@ bootstrap().catch((error) => {
   new Logger('Bootstrap').error('Falha ao iniciar a aplicação', error);
   process.exit(1);
 });
-
-/*
-- adicionado:
-app.use(helmet());
-bootstrap().catch((error) => {
-  new Logger('Bootstrap').error('Falha ao iniciar a aplicação', error);
-  process.exit(1);
-});
-- alterado:
-async function bootstrap(){}
-const messages = errors.map((error) =>
-  Object.values(error.constraints || {}).join(', '),
-);
-*/
