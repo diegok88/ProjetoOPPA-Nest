@@ -9,11 +9,3 @@ import { jwtAsyncOptions } from './jwt.config';
   exports: [GenerateTokenService, JwtModule],
 })
 export class GenerateTokenModule {}
-
-/*
-- alterado:
-JwtModule.register({
-  secret: process.env.JWT_SECRET ?? 'projeto_oppa',
-  signOptions: { expiresIn: '1d' },
-}),
-*/

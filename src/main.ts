@@ -13,11 +13,10 @@ import { CORS_ORIGINS } from './config/cors-origins';
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('bootstrap');
+  logger.log('NODE_ENV =', JSON.stringify(process.env.NODE_ENV));
+  logger.log('[CORS] lista efetiva:', CORS_ORIGINS);
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-
-  // Render fica atrás de proxy: sem isso, req.ip e req.secure ficam errados
-  app.set('trust proxy', 1);
 
   // CONTROLA A ENTRADA DE DADOS DA REQUISIÇÃO
   app.useGlobalPipes(
@@ -48,11 +47,24 @@ async function bootstrap(): Promise<void> {
   // EXTRAI OS DADOS DO COOKIE
   app.use(cookieParser());
   // CONTROLA A PORTA DE ACESSO
+
+  // Render fica atrás de proxy: sem isso, req.ip e req.secure ficam errados
+  app.set('trust proxy', 1);
+
   app.enableCors({
-    origin: CORS_ORIGINS,
+    origin: (origin, cb) => {
+      if (!origin) return cb(null, true);
+      cb(null, CORS_ORIGINS.includes(origin));
+    },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'Accept',
+      'Origin',
+    ],
   });
 
   // Encerra conexões e cron jobs corretamente no SIGTERM do Render
