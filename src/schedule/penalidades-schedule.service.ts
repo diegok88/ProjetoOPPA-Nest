@@ -1,3 +1,6 @@
+/*
+  @Interval(60_000)
+*/
 import { SituacaoPenalidade } from '@/generated/prisma/enums';
 import { PrismaService } from '@/prisma/prisma.service';
 import { TYPES_NOTICES } from '@/utils/types-notices.cosnt';
@@ -7,68 +10,90 @@ import { Cron, Interval } from '@nestjs/schedule';
 @Injectable()
 export class PenalidadesScheduleService {
   private logger = new Logger(PenalidadesScheduleService.name);
+  private executando = false;
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /*
-  @Interval(60_000)
-  @Cron('0 0 * * *', {
-    name: 'finalizar-penalidades',
+  private limitesDoDia(agora: Date): { inicioHoje: Date; inicioAmanha: Date } {
+    const inicioHoje = new Date(
+      Date.UTC(
+        agora.getUTCFullYear(),
+        agora.getUTCMonth(),
+        agora.getUTCDate(),
+        0,
+        0,
+        0,
+        0,
+      ),
+    );
+
+    const inicioAmanha = new Date(inicioHoje);
+    inicioAmanha.setUTCDate(inicioAmanha.getUTCDate() + 1);
+
+    return { inicioHoje, inicioAmanha };
+  }
+
+  @Cron('5 6,14,22 * * *', {
+    name: 'rotacao-estado-ativo',
     timeZone: 'America/Sao_Paulo',
+    waitForCompletion: true,
   })
-  */
   async updateSituationPenalty(): Promise<void> {
+    if (this.executando) return;
+    this.executando = true;
+
     try {
-      const agora = new Date();
+      const { inicioHoje, inicioAmanha } = this.limitesDoDia(new Date());
 
-      const ativadas = await this.prisma.client.penalidade.updateMany({
-        where: {
-          situacaoPenalidade: SituacaoPenalidade.PENDENTE,
-          dataInicial: { lte: agora },
-          dataFinal: { gte: agora },
-          status: true,
-        },
-        data: {
-          situacaoPenalidade: SituacaoPenalidade.EXECUCAO,
-        },
-      });
+      const { finalizadas, iniciadas } = await this.prisma.$transaction(
+        async (tx) => {
+          const finalizadas = await tx.penalidade.updateMany({
+            where: {
+              situacaoPenalidade: {
+                in: [SituacaoPenalidade.PENDENTE, SituacaoPenalidade.EXECUCAO],
+              },
+              dataFinal: { lt: inicioHoje },
+              status: true,
+            },
+            data: { situacaoPenalidade: SituacaoPenalidade.FINALIZADA },
+          });
 
-      if (ativadas.count > 0) {
+          const iniciadas = await tx.penalidade.updateMany({
+            where: {
+              situacaoPenalidade: SituacaoPenalidade.PENDENTE,
+              dataInicial: { lt: inicioAmanha },
+              dataFinal: { gte: inicioHoje },
+              status: true,
+            },
+            data: { situacaoPenalidade: SituacaoPenalidade.EXECUCAO },
+          });
+
+          return {
+            finalizadas: finalizadas.count,
+            iniciadas: iniciadas.count,
+          };
+        },
+        { timeout: 30_000 },
+      );
+
+      if (finalizadas > 0) {
         this.logger.log(
-          `[PENALIDADE_SCHEDULE] ${ativadas.count} penalidade(s) entrou(em) em execução automaticamente.`,
-        );
-      } else {
-        this.logger.log(
-          `[PENALIDADE_SCHEDULE] ${ativadas.count} penalidade(s) não teve alteração na execução.`,
+          `[PENALIDADE_SCHEDULE] ${finalizadas} penalidade(s) finalizada(s).`,
         );
       }
 
-      const finalizadas = await this.prisma.client.penalidade.updateMany({
-        where: {
-          situacaoPenalidade: SituacaoPenalidade.EXECUCAO,
-          dataFinal: { lt: agora },
-          status: true,
-        },
-        data: {
-          situacaoPenalidade: SituacaoPenalidade.FINALIZADA,
-        },
-      });
-
-      if (finalizadas.count > 0) {
+      if (iniciadas > 0) {
         this.logger.log(
-          `[PENALIDADE_SCHEDULE] ${finalizadas.count} penalidade(s) finalizada(s) automaticamente.`,
-        );
-      } else {
-        this.logger.log(
-          `[PENALIDADE_SCHEDULE] ${finalizadas.count} penalidade(s) não teve alteração na finalização.`,
+          `[PENALIDADE_SCHEDULE] ${iniciadas} penalidade(s) entrou(em) em execução.`,
         );
       }
     } catch (error) {
       this.logger.error(
-        TYPES_NOTICES.SCHEDULE_FAILURE,
-        ' - updateSituationPenalty()',
+        `${TYPES_NOTICES.SCHEDULE_FAILURE} - updateSituationPenalty()`,
+        error instanceof Error ? error.stack : String(error),
       );
-      throw error;
+    } finally {
+      this.executando = false;
     }
   }
 }

@@ -1,32 +1,3 @@
-/*
-    @Cron('0 0 * * *', {
-      name: 'desalocar-alocacao',
-      timeZone: 'America/Sao_Paulo',
-    })
-  @Cron('0 6,14,22 * * *', {
-    name: 'rotacao-estado-ativo',
-    timeZone: 'America/Sao_Paulo',
-  })
-    @Interval(60_000)
-    */
-
-/*
-  Cada execução: inativa os estados com status=true e cria um novo sobre cada um.
-
-  PRODUÇÃO — troque o @Interval por:
-  @Cron('5 6,14,22 * * *', {
-    name: 'rotacao-estado-ativo',
-    timeZone: 'America/Sao_Paulo',
-  })
-*/
-
-/*
-  PRODUÇÃO — rotação nos horários oficiais de troca de turno.
-
-  TESTE — para validar sem esperar 06:00/14:00/22:00, chame forcarRotacao()
-  por um endpoint temporário. Grava duração parcial: remova depois.
-*/
-
 import {
   CondicaoAlocacao,
   EstadoAtivo,
@@ -46,8 +17,6 @@ import {
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron } from '@nestjs/schedule';
-
-/* ==================== TIPOS ==================== */
 
 type OrigemRotacao = 'cron' | 'boot' | 'manual';
 
@@ -71,7 +40,6 @@ export interface ResultadoRotacao {
 export class EstadoAtivoScheduleService implements OnApplicationBootstrap {
   private readonly logger = new Logger(EstadoAtivoScheduleService.name);
 
-  /** Evita sobreposição caso uma execução demore mais que o esperado. */
   private executando = false;
 
   constructor(
@@ -80,13 +48,6 @@ export class EstadoAtivoScheduleService implements OnApplicationBootstrap {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  /* ==================== PONTOS DE ENTRADA ==================== */
-
-  /**
-   * Rotação nos horários oficiais.
-   * Segundo 5 (e não 0): evita que jitter de milissegundos caia em 05:59:59.9
-   * e obterTurnoVigente() resolva o turno anterior.
-   */
   @Cron('5 6,14,22 * * *', {
     name: 'rotacao-estado-ativo',
     timeZone: 'America/Sao_Paulo',
@@ -96,11 +57,6 @@ export class EstadoAtivoScheduleService implements OnApplicationBootstrap {
     await this.executarCiclo('cron');
   }
 
-  /**
-   * Catch-up no boot: só rotaciona se houver estado de turno anterior.
-   * Sem esta guarda, um restart às 06:01 — depois do cron já ter rodado —
-   * fecharia o estado novo com 1 minuto de duração.
-   */
   async onApplicationBootstrap(): Promise<void> {
     try {
       const janela = obterJanelaTurnoAtual();
@@ -130,7 +86,6 @@ export class EstadoAtivoScheduleService implements OnApplicationBootstrap {
     }
   }
 
-  /** Rotação manual imediata — validação. Grava duração parcial. */
   async forcarRotacao(): Promise<ResultadoRotacao> {
     return this.executarCiclo('manual');
   }
@@ -167,8 +122,6 @@ export class EstadoAtivoScheduleService implements OnApplicationBootstrap {
     }
   }
 
-  /* ==================== ROTAÇÃO ==================== */
-
   async initializeActiveStates(
     origem: OrigemRotacao = 'manual',
   ): Promise<ResultadoRotacao> {
@@ -202,10 +155,6 @@ export class EstadoAtivoScheduleService implements OnApplicationBootstrap {
         `eventos=${resultado.eventos}`,
     );
 
-    /* ===== PÓS-COMMIT =====
-     * 'estado.trocado' já é consumido por EstadoAtivoGateway.onEstadoTrocado,
-     * que faz o fanout de estadoAtivoTrocado, setorResumo, estadoContador e
-     * historicoAtualizado. Nenhum evento novo é necessário. */
     for (const evento of interno.eventos) {
       try {
         evento.setorId = await this.estadoAtivoService.obterSetorDoTag(
@@ -255,15 +204,11 @@ export class EstadoAtivoScheduleService implements OnApplicationBootstrap {
       };
     }
 
-    /* 2. Vigente por ativo. Duplicados são fechados; só um novo por ativo. */
     const vigentePorTag = new Map<string, (typeof abertos)[number]>();
     for (const e of abertos) {
       if (!vigentePorTag.has(e.tagAtivoId)) vigentePorTag.set(e.tagAtivoId, e);
     }
 
-    /* 3. Fecha TODOS os abertos.
-     *    `update` individual (não updateMany): o evento exige o registro
-     *    completo em `anterior`. */
     const agoraMs = agora.getTime();
     const fechadosPorId = new Map<string, EstadoAtivo>();
 
@@ -294,7 +239,6 @@ export class EstadoAtivoScheduleService implements OnApplicationBootstrap {
 
     const alocacaoPorTag = new Map(alocacoes.map((a) => [a.tagAtivoId, a.id]));
 
-    /* 5. Cria um novo estado sobre cada ativo, herdando tipoEstado e ocorrência */
     let semAlocacao = 0;
     const eventos: EstadoTrocadoEvent[] = [];
 
@@ -318,7 +262,6 @@ export class EstadoAtivoScheduleService implements OnApplicationBootstrap {
           dataFinal: null,
           duracao: null,
           status: true,
-          // A falha atravessa a rotação: mesmo ocorrenciaId no novo estado
           ocorrenciaId:
             e.tipoEstado === TipoEstadoAtivo.FALHA ? e.ocorrenciaId : null,
         },
@@ -328,7 +271,7 @@ export class EstadoAtivoScheduleService implements OnApplicationBootstrap {
         ativo: tagAtivoId,
         anterior: fechadosPorId.get(e.id) ?? null,
         atual: novo as unknown as EstadoAtivo,
-        setorId: null, // preenchido após o commit
+        setorId: null,
       });
     }
 

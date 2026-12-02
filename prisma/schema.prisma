@@ -513,39 +513,52 @@ model Solucoes {
 }
 
 model EficienciaOperacional {
-  id                   String              @id @default(uuid())
-  codigo               Int                 @unique @default(autoincrement())
-  alocacaoId           String
-  alocacao             AlocacaoOperacional @relation("Eficiencia_Alocacao", fields: [alocacaoId], references: [id])
-  operadorId           String?
-  operador             Usuario?            @relation("Eficiencia_Usuario", fields: [operadorId], references: [id])
-  dataRegistro         DateTime            @default(now())
-  eficProduzindo       Int? //--//
-  eficFalha            Int? //--//
-  eficParada           Int? //--//
-  eficConforme         Int? //--//
-  eficFalta            Int? //--//
-  eficAtraso           Int? //--//
-  eficAntecipado       Int? //--//
-  eficSuspensao        Int? //--//
-  eficAdvertencia      Int? //--//
-  eficOrientacao       Int? //--//
-  eficRecusado         Int? //--//
-  eficAceito           Int? //--//
-  eficErroFalha        Int? // Quantidade de inserção incorreta da falha
-  eficTempoFalha       Int? // Tempo médio para inserir a falha
-  eficTempoAtividade   Int? // Tempo médio para execução da atividade no fluxo de ocorrencia
-  eficOcorCausaOperRes Int? //
-  eficOcorCausaMantRes Int? //
-  eficOcorCausaQualRes Int? //
-  eficOcorOper         Int? //
-  eficOcorSup          Int? //
-  eficOcorMan          Int? //
-  eficCompOper         Int? //
-  eficTempEmp          Int? //
-  eficTotal            Decimal?            @db.Decimal(5, 2)
-  statusDispFolg       Boolean             @default(false)
-  status               Boolean             @default(true)
+  id     String @id @default(uuid())
+  codigo Int    @unique @default(autoincrement())
 
+  alocacaoId String?
+  alocacao   AlocacaoOperacional? @relation("Eficiencia_Alocacao", fields: [alocacaoId], references: [id])
+
+  operadorId String?
+  operador   Usuario? @relation("Eficiencia_Usuario", fields: [operadorId], references: [id])
+
+  diaOperacional String?
+  turno          TipoTurno?
+  dataRegistro   DateTime   @default(now())
+
+  qtdOcorrencia      Int?
+  qtdFluxoOcorrencia Int?
+
+  eficProduzindo       Int?
+  eficFalha            Int?
+  eficParada           Int?
+  eficConforme         Int?
+  eficFalta            Int?
+  eficAtraso           Int?
+  eficAntecipado       Int?
+  eficSuspensao        Int?
+  eficAdvertencia      Int?
+  eficOrientacao       Int?
+  eficRecusado         Int?
+  eficAceito           Int?
+  eficErroFalha        Int?
+  eficTempoFalha       Int?
+  eficTempoAtividade   Int?
+  eficOcorCausaOperRes Int?
+  eficOcorCausaMantRes Int?
+  eficOcorCausaQualRes Int?
+  eficOcorOper         Int?
+  eficOcorSup          Int?
+  eficOcorMan          Int?
+  eficCompOper         Int?
+  eficTempEmp          Int?
+
+  eficTotal      Decimal? @db.Decimal(5, 2)
+  statusDispFolg Boolean  @default(false)
+  status         Boolean  @default(true)
+
+  @@unique([operadorId, diaOperacional, turno], name: "eficiencia_janela_unica")
+  @@index([diaOperacional, turno])
+  @@index([alocacaoId])
   @@map("eficiencia_operacional")
 }

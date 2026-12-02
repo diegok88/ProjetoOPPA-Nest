@@ -1,74 +1,102 @@
+/*
+  @Interval(60_000)
+  */
+
 import { SituacaoDispensa } from '@/generated/prisma/enums';
 import { PrismaService } from '@/prisma/prisma.service';
 import { TYPES_NOTICES } from '@/utils/types-notices.cosnt';
 import { Injectable, Logger } from '@nestjs/common';
-import { Interval } from '@nestjs/schedule';
+import { Cron, Interval } from '@nestjs/schedule';
 
 @Injectable()
 export class DispensasScheduleService {
   private logger = new Logger(DispensasScheduleService.name);
+  private executando = false;
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /*
-  @Interval(60_000)
+  private limitesDoDia(agora: Date): {
+    inicioHoje: Date;
+    inicioAmanha: Date;
+  } {
+    const inicioHoje = new Date(
+      Date.UTC(
+        agora.getUTCFullYear(),
+        agora.getUTCMonth(),
+        agora.getUTCDate(),
+        0,
+        0,
+        0,
+        0,
+      ),
+    );
+
+    const inicioAmanha = new Date(inicioHoje);
+    inicioAmanha.setUTCDate(inicioAmanha.getUTCDate() + 1);
+
+    return { inicioHoje, inicioAmanha };
+  }
+
   @Cron('0 0 * * *', {
     name: 'finalizar-dispensas',
     timeZone: 'America/Sao_Paulo',
   })
-  */
   async updateSituationDismissal(): Promise<void> {
+    if (this.executando) return;
+    this.executando = true;
+
     try {
-      const agora = new Date();
+      const { inicioHoje, inicioAmanha } = this.limitesDoDia(new Date());
 
-      const ativadas = await this.prisma.client.dispensa.updateMany({
-        where: {
-          situacaoDispensa: SituacaoDispensa.PENDENTE,
-          dataInicial: { lte: agora },
-          dataFinal: { gte: agora },
-          status: true,
-        },
-        data: {
-          situacaoDispensa: SituacaoDispensa.EXECUCAO,
-        },
-      });
+      const { finalizadas, iniciadas } = await this.prisma.$transaction(
+        async (tx) => {
+          const finalizadas = await tx.dispensa.updateMany({
+            where: {
+              situacaoDispensa: {
+                in: [SituacaoDispensa.PENDENTE, SituacaoDispensa.EXECUCAO],
+              },
+              dataFinal: { lt: inicioHoje },
+              status: true,
+            },
+            data: { situacaoDispensa: SituacaoDispensa.FINALIZADA },
+          });
 
-      if (ativadas.count > 0) {
+          const iniciadas = await tx.dispensa.updateMany({
+            where: {
+              situacaoDispensa: SituacaoDispensa.PENDENTE,
+              dataInicial: { lt: inicioAmanha },
+              dataFinal: { gte: inicioHoje },
+              status: true,
+            },
+            data: { situacaoDispensa: SituacaoDispensa.EXECUCAO },
+          });
+
+          return {
+            finalizadas: finalizadas.count,
+            iniciadas: iniciadas.count,
+          };
+        },
+        { timeout: 30_000 },
+      );
+
+      if (finalizadas > 0) {
         this.logger.log(
-          `[DISPENSA_SCHEDULE] ${ativadas.count} dispensa(s) entrou(em) em execução automaticamente.`,
-        );
-      } else {
-        this.logger.log(
-          `[DISPENSA_SCHEDULE] ${ativadas.count} dispensa(s) não teve alteração na execução.`,
+          `[DISPENSA_SCHEDULE] ${finalizadas} dispensa(s) finalizada(s).`,
         );
       }
 
-      const finalizadas = await this.prisma.client.dispensa.updateMany({
-        where: {
-          situacaoDispensa: SituacaoDispensa.EXECUCAO,
-          dataFinal: { lt: agora },
-          status: true,
-        },
-        data: {
-          situacaoDispensa: SituacaoDispensa.FINALIZADA,
-        },
-      });
-
-      if (finalizadas.count > 0) {
+      if (iniciadas > 0) {
         this.logger.log(
-          `[DISPENSA_SCHEDULE] ${finalizadas.count} dispensa(s) finalizada(s) automaticamente.`,
-        );
-      } else {
-        this.logger.log(
-          `[DISPENSA_SCHEDULE] ${finalizadas.count} dispensa(s) não teve alteração na finalização.`,
+          `[DISPENSA_SCHEDULE] ${iniciadas} dispensa(s) entrou(em) em execução.`,
         );
       }
     } catch (error) {
       this.logger.error(
-        TYPES_NOTICES.SCHEDULE_FAILURE,
-        ' - updateSituationDismissal()',
+        `${TYPES_NOTICES.SCHEDULE_FAILURE} - updateSituationDismissal()`,
+        error instanceof Error ? error.stack : String(error),
       );
-      throw error;
+    } finally {
+      this.executando = false;
     }
   }
 }

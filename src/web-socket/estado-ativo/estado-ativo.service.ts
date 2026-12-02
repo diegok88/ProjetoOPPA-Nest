@@ -34,28 +34,22 @@ import { QueryAlocacaoOperacionalFilterDto } from '@/modules/alocacao/dto/query-
 import { OcorrenciaService } from '@/modules/ocorrencia/ocorrencia.service';
 import { QueryOcorrenciaFilterDto } from '@/modules/ocorrencia/dto/query-ocorrencia.dto';
 import { QueryTagAtivoFilterDto } from '@/modules/tag-ativo/dto/query-tag-ativo.dto';
-import { CreateOcorrenciaDto } from '@/modules/ocorrencia/dto/create-ocorrencia.dto';
 
-/** Troca de estado: o anterior (se houver) e o atual, emitidos após o commit */
 export interface EstadoTrocadoEvent {
   ativo: string; // tagAtivoId
   anterior: EstadoAtivo | null;
   atual: EstadoAtivo;
-  /** Setor do ativo — usado para emitir apenas para a sala do setor */
   setorId: string | null;
 }
 
-/** Tempo decorrido calculado no servidor, emitido a cada segundo */
 export interface CronometroTickEvent {
-  ativo: string; // tagAtivoId
+  ativo: string;
   id: string;
   tipoEstado: string;
   tempo: number;
-  /** Setor do ativo — usado para emitir apenas para a sala do setor */
   setorId: string | null;
 }
 
-/** Resumo por CONTAGEM de ativos (chips da tela do setor) */
 export interface ResumoSetor {
   total: number;
   produzindo: number;
@@ -96,19 +90,13 @@ const DTO = {
 export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger();
 
-  /** Um timer por ativo, em memória. Chave: tagAtivoId */
   private readonly contadores = new Map<string, NodeJS.Timeout>();
 
-  /**
-   * Cache tagAtivoId -> setorId.
-   * Evita ir ao banco a cada troca/tick só para descobrir o setor.
-   * A relação real é: tagAtivo.ativo.setorId (o setor pertence ao ATIVO).
-   */
   private readonly setorPorTag = new Map<string, string | null>();
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly tenantContext: TenantContextService, 
+    private readonly tenantContext: TenantContextService,
     private readonly tagAtivoService: TagAtivoService,
     private readonly geradorTurnoService: GeradorTurnoService,
     private readonly alocOperService: AlocacaoService,
@@ -116,9 +104,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     private eventEmitter: EventEmitter2,
   ) {}
 
-  /* ==================== CICLO DE VIDA DOS CONTADORES ==================== */
-
-  /** Ao subir o servidor, retoma os contadores dos estados ainda abertos */
   async onModuleInit(): Promise<void> {
     await this.reiniciarContadores();
   }
@@ -129,10 +114,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /**
-   * Retoma os contadores: só o estado mais recente de cada ativo recebe timer.
-   * Aproveita a mesma query para popular o cache de setor.
-   */
   async reiniciarContadores(): Promise<void> {
     const abertos = await this.prisma.client.estadoAtivo.findMany({
       where: { status: true },
@@ -162,7 +143,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     this.logger.log(`${jaIniciados.size} contador(es) reiniciado(s)`);
   }
 
-  /** Método público chamado pelo gateway (reiniciarContadorEstado) */
   async reiniciarContador(): Promise<{ mensagem: string }> {
     await this.reiniciarContadores();
     const mensagem = 'Contadores iniciados novamente!';
@@ -170,15 +150,9 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return { mensagem };
   }
 
-  /**
-   * Inicia (ou reinicia) o contador do ativo. O timer anterior é parado antes,
-   * para nunca existirem dois timers do mesmo ativo. Não consulta o banco a
-   * cada tick: o tempo é calculado a partir de dataInicial em memória.
-   */
   iniciarContador(estado: EstadoAtivo, setorId?: string | null): void {
     this.pararContador(estado.tagAtivoId);
 
-    // Normaliza a comparação: cobre enum numérico, string e diferença de case
     const tiposValidos = Object.values(TipoEstadoAtivo).map((v) =>
       String(v).toUpperCase(),
     );
@@ -211,10 +185,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  /**
-   * Encerra todos os estados abertos do ativo e devolve o mais recente encerrado.
-   * Não mexe no timer: quem reinicia é o create, após o commit.
-   */
   async finalizarContador(
     tagAtivoId: string,
     tx?: Prisma.TransactionClient,
@@ -249,7 +219,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return ultimoFinalizado;
   }
 
-  /** Para o timer do ativo, se existir */
   pararContador(tagAtivoId: string): void {
     const intervalo = this.contadores.get(tagAtivoId);
     if (!intervalo) return;
@@ -257,11 +226,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     this.contadores.delete(tagAtivoId);
   }
 
-  /**
-   * Garante que o timer do ativo está rodando a partir do estado ABERTO atual.
-   * Chame no handleConnection do gateway: cobre restart do servidor,
-   * estado criado fora do fluxo e reconexão do dispositivo.
-   */
   async garantirContadorDoAtivo(
     tagAtivoId: string | null,
   ): Promise<EstadoAtivo | null> {
@@ -275,12 +239,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return estado;
   }
 
-  /* ==================== SETOR DO ATIVO ==================== */
-
-  /**
-   * Resolve o setor de um ativo pela relação tagAtivo.ativo.setorId.
-   * Usa cache em memória: só vai ao banco na primeira consulta de cada tag.
-   */
   async obterSetorDoTag(tagAtivoId: string): Promise<string | null> {
     if (this.setorPorTag.has(tagAtivoId)) {
       return this.setorPorTag.get(tagAtivoId) ?? null;
@@ -296,12 +254,10 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return setorId;
   }
 
-  /** Invalida o cache de uma tag (usar se o ativo mudar de setor em runtime) */
   invalidarSetorDoTag(tagAtivoId: string): void {
     this.setorPorTag.delete(tagAtivoId);
   }
 
-  /** Gestor tem competência ativa neste setor? */
   async usuarioPodeVerSetor(
     usuarioId: string,
     setorId: string,
@@ -315,7 +271,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return total > 0;
   }
 
-  /** Estados abertos de um setor (lista da tela do gestor) */
   async listarEstadoAtivosPorSetor(
     setorId: string,
   ): Promise<EstadoAtivoListagem[]> {
@@ -332,7 +287,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return lista;
   }
 
-  /** Resumo por CONTAGEM de ativos do setor (não por duração) */
   async resumoSetor(setorId: string): Promise<ResumoSetor> {
     const abertos = await this.prisma.client.estadoAtivo.findMany({
       where: { status: true, tagAtivo: { ativo: { setorId } } },
@@ -357,12 +311,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return resumo;
   }
 
-  /* ==================== CONSULTAS DE APOIO ==================== */
-
-  /**
-   * Resolve o tagAtivoId do usuário no banco. Cada dispositivo tem seu próprio
-   * token, mas o tagAtivoId é compartilhado entre terminal e dispositivo.
-   */
   async buscarTagAtivoDoUsuario(userId: string): Promise<string | null> {
     const usuario = await this.prisma.client.usuario.findUnique({
       where: { id: userId },
@@ -370,8 +318,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     });
     return usuario?.tagAtivoId ?? null;
   }
-
-  /* ==================== CREATE ==================== */
 
   async create(create: CreateEstadoAtivoDto) {
     try {
@@ -381,7 +327,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
 
           this.logger.debug(`Ativo ${tagAtivo} cadastrando estado...`);
 
-          // Tag-Ativo: resolve a descrição enviada pelo dispositivo no id
           const queryT = DTO.TAGATIVO_QUERY_A(tagAtivo!);
           const tagAtivoAtual = await this.tagAtivoService.findOneQuery(
             queryT,
@@ -398,7 +343,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
           const { id } = tagAtivoAtual;
           this.logger.debug(id);
 
-          //Ocorrencia: consulta
           const dataAtual = new Date();
           const queryO = DTO.OCORRENCIA_QUERY_A(id, dataAtual);
           const ocorrencia = await this.ocorrenciaService.findOneFirst(
@@ -429,10 +373,8 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
             };
           }
 
-          // Finaliza o estado anterior do mesmo ativo, na mesma transação
           const cronometroFinalizado = await this.finalizarContador(id, tx);
 
-          // Alocação-Operacional: fornece o alocacaoId gravado no estado
           const turnoAtual = await this.geradorTurnoService.getTurnoAtual();
           const queryA = DTO.ALOCACAO_QUERY_A(turnoAtual.turno, id!);
 
@@ -448,14 +390,12 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
             );
           }
 
-          // Cria uma nova ocorrencia
           let ocorrenciaId: string | null = null;
           if (create.tipoEstado === TipoEstadoAtivo.FALHA) {
             const ocorrencia = await this.ocorrenciaService.create({}, tx);
             ocorrenciaId = ocorrencia.id;
           }
 
-          // Cria o novo estado
           const cronometroNovo = await tx.estadoAtivo.create({
             data: {
               tagAtivoId: id,
@@ -473,17 +413,12 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
         },
       );
 
-      // Setor resolvido UMA vez por troca e reaproveitado pelo timer
       const setorId = await this.obterSetorDoTag(
         criarEstado.cronometroNovo.tagAtivoId,
       );
 
-      // O timer sempre é garantido (pararContador antes evita timer duplo),
-      // inclusive no caso de reenvio após um restart do servidor.
       this.iniciarContador(criarEstado.cronometroNovo, setorId);
 
-      // Só emite a troca quando um estado NOVO foi de fato gravado.
-      // No reenvio, nada muda para os clientes: sem evento, sem loop.
       if (!criarEstado.repetido) {
         const payload: EstadoTrocadoEvent = {
           ativo: criarEstado.cronometroNovo.tagAtivoId,
@@ -506,9 +441,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /* ==================== CONSULTAS DE ESTADO ==================== */
-
-  /** Estado aberto do ativo (usado ao conectar e reconectar) */
   async buscarEstadoAtivoCliente(
     tagAtivoId: string,
   ): Promise<EstadoAtivo | null> {
@@ -519,7 +451,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return estado ?? null;
   }
 
-  /** Lista todos os estados abertos (com relações parciais) */
   async listarEstadoAtivos(): Promise<EstadoAtivoListagem[]> {
     const lista = await this.prisma.client.estadoAtivo.findMany({
       where: { status: true },
@@ -534,13 +465,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return lista;
   }
 
-  /* ==================== HISTÓRICO DO DIA/TURNOS ==================== */
-
-  /**
-   * Histórico do dia atual no turno atual: apenas estados já finalizados.
-   * O turno é resolvido pela alocação gravada no estado (alocacaoOperacional.turno),
-   * então um estado iniciado no turno anterior e finalizado neste não aparece aqui.
-   */
   async historicoDoDiaAtual(
     tagAtivoId?: string,
   ): Promise<EstadoAtivoListagem[]> {
@@ -574,7 +498,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return historico;
   }
 
-  /* FUNÇÃO DE SELEÇÃO DE CAMPOS */
   private readonly allowedEstadoAtivoFields = [
     'id',
     'codigo',
@@ -604,7 +527,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return Object.keys(selecaoObj).length > 0 ? selecaoObj : undefined;
   }
 
-  /* FUNÇÃO MONTAGEM DE CONDIÇÃO */
   private async toAssembleCondicao(
     filtros: Omit<
       QueryEstadoAtivoFilterDto,
@@ -640,7 +562,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     return condicao;
   }
 
-  /* FUNÇÃO MONTAGEM DE ORDENAÇÃO */
   private async toAssembleOrderBy(
     ordenacao?: string,
   ): Promise<Prisma.EstadoAtivoOrderByWithRelationInput[]> {
@@ -652,7 +573,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /* FUNÇÃO MONTAGEM DE INCLUDE */
   private async toAssembleInclude(
     incluir?: string,
   ): Promise<Prisma.EstadoAtivoInclude> {
@@ -712,7 +632,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /* FUNÇÃO LISTAGEM */
   async findAll(
     query: QueryEstadoAtivoFilterDto,
     tx?: Prisma.TransactionClient,
@@ -781,10 +700,6 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /**
-   * Tempo acumulado por estado no dia/turno (em SEGUNDOS).
-   * Base do gráfico: proporção de TEMPO, não quantidade de ocorrências.
-   */
   async counterEstados(tagAtivoId?: string): Promise<{
     total: number;
     produzindo: number;
@@ -861,7 +776,69 @@ export class EstadoAtivoService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  /* FUNÇÃO DE BUSCA POR ID */
+  async counterEstadosPorSetor(setorId: string): Promise<{
+    total: number;
+    produzindo: number;
+    parado: number;
+    falha: number;
+  }> {
+    const turnoAtual = await this.geradorTurnoService.getTurnoAtual();
+
+    const inicio = new Date();
+    inicio.setHours(0, 0, 0, 0);
+    const fim = new Date();
+    fim.setHours(23, 59, 59, 999);
+
+    const grupos = await this.prisma.client.estadoAtivo.groupBy({
+      by: ['tipoEstado'],
+      where: {
+        status: false,
+        dataFinal: { gte: inicio, lte: fim },
+        alocacaoOperacional: { turno: turnoAtual.turno },
+        tagAtivo: { ativo: { setorId } },
+      },
+      _sum: { duracao: true },
+    });
+
+    const acumulado = new Map<string, number>();
+    const somar = (tipo: unknown, segundos: number): void => {
+      const chave = String(tipo).toUpperCase();
+      acumulado.set(chave, (acumulado.get(chave) ?? 0) + segundos);
+    };
+
+    for (const g of grupos) somar(g.tipoEstado, Number(g._sum.duracao) || 0);
+
+    const abertos = await this.prisma.client.estadoAtivo.findMany({
+      where: {
+        status: true,
+        alocacaoOperacional: { turno: turnoAtual.turno },
+        tagAtivo: { ativo: { setorId } },
+      },
+      select: { tagAtivoId: true, tipoEstado: true, dataInicial: true },
+      orderBy: { dataInicial: 'desc' },
+    });
+
+    const agora = Date.now();
+    const vistos = new Set<string>();
+
+    for (const aberto of abertos) {
+      if (vistos.has(aberto.tagAtivoId)) continue;
+      vistos.add(aberto.tagAtivoId);
+
+      const desde = Math.max(aberto.dataInicial.getTime(), inicio.getTime());
+      somar(aberto.tipoEstado, Math.floor((agora - desde) / 1000));
+    }
+
+    const pegar = (tipo: string): number => acumulado.get(tipo) ?? 0;
+
+    return {
+      total: [...acumulado.values()].reduce((soma, v) => soma + v, 0),
+      produzindo: pegar('PRODUZINDO'),
+      parado: pegar('PARADA'),
+      falha: pegar('FALHA'),
+    };
+  }
+
   async findOne(
     id: string,
     tx?: Prisma.TransactionClient,

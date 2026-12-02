@@ -1,11 +1,14 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
+  IsArray,
   IsBoolean,
   IsDate,
   IsIn,
   IsInt,
   IsOptional,
   IsUUID,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
@@ -30,6 +33,39 @@ export class QueryEficienciaOperacionalFilterDto {
   @IsOptional()
   @IsUUID('all', { message: 'Operador id inválido.' })
   operadorId?: string;
+
+  /** Lista de operadores separada por vírgula: a,b,c */
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string') {
+      return value
+        .split(',')
+        .map((id) => id.trim())
+        .filter((id) => id.length > 0);
+    }
+    return value;
+  })
+  @IsArray({ message: 'OperadorIds deve ser uma lista de ids.' })
+  @ArrayNotEmpty({ message: 'OperadorIds não pode ser vazio.' })
+  @IsUUID('all', { each: true, message: 'OperadorIds contém id inválido.' })
+  operadorIds?: string[];
+
+  /**
+   * Intervalo de diaOperacional (coluna String YYYY-MM-DD).
+   * Não confundir com dataInicial/dataFinal, que filtram dataRegistro.
+   */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'DiaOperacionalInicio deve estar no formato YYYY-MM-DD.',
+  })
+  diaOperacionalInicio?: string;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'DiaOperacionalFim deve estar no formato YYYY-MM-DD.',
+  })
+  diaOperacionalFim?: string;
 
   @IsOptional()
   @Transform(({ value }) => inicioDoDiaBrasilia(value))
@@ -77,6 +113,6 @@ export class QueryEficienciaOperacionalFilterDto {
   @Type(() => Number)
   @IsInt({ message: 'Tamanho deve ser um número inteiro.' })
   @Min(1)
-  @Max(100, { message: 'Tamanho máximo é 100.' })
+  @Max(500, { message: 'Tamanho máximo é 500.' })
   size?: number = 10;
 }
