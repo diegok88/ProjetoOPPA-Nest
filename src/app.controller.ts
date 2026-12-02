@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { AppService } from './app.service';
+import { Public } from './auth/guards/public.decorator';
 
 @Controller()
 export class AppController {
@@ -10,12 +11,13 @@ export class AppController {
     return this.appService.getHello();
   }
 
+  @Public()
   @Get('health')
-  async health() {
+  health() {
     return {
       status: 'ok',
-      uptime: process.uptime(),
-      ts: new Date().toISOString(),
+      uptime: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
     };
   }
 }
