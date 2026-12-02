@@ -11,7 +11,6 @@ import { CreateEstadoAtivoDto } from './dto/create-estado-ativo.dto';
 import { UpdateEstadoAtivoDto } from './dto/update-estado-ativo.dto';
 import { Server, Socket } from 'socket.io';
 import { Logger, UseGuards } from '@nestjs/common';
-import { CORS_ORIGINS } from '@/config/cors-origins';
 import { WsJwtGuard } from '@/auth/guards/ws-jwt.guard';
 import { WsRolesGuard } from '@/auth/guards/ws-roles.guard';
 import { AuthSessionService } from '@/auth/guards/auth-session.service';
@@ -26,6 +25,7 @@ import type {
 } from './estado-ativo.service';
 import type { AuthUser } from '@/auth/entities/auth-user.interface';
 import type { EstadoAtivo } from './entities/estado-ativo.entity';
+import { socketCors } from '@/config/socket-cors';
 const SALA_SUPERVISAO = 'supervisao';
 const PERFIS_SUPERVISAO: string[] = [ROLES.SUP1, ROLES.GER1, ROLES.ADN1];
 const salaAtivo = (tagAtivoId: string): string => `ativo:${tagAtivoId}`;
@@ -34,8 +34,8 @@ export interface SetorPayload {
   setorId: string;
 }
 @WebSocketGateway({
-  namespace: 'estado-ativo',
-  cors: { origin: CORS_ORIGINS, credentials: true },
+  namespace: '/estado-ativo',
+  cors: socketCors,
 })
 @UseGuards(WsJwtGuard, WsRolesGuard)
 export class EstadoAtivoGateway

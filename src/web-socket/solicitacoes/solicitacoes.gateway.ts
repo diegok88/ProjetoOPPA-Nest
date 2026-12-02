@@ -10,7 +10,6 @@ import {
 import { BadRequestException, Logger, UseGuards } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { Server, Socket } from 'socket.io';
-import { CORS_ORIGINS } from '@/config/cors-origins';
 import { WsJwtGuard } from '@/auth/guards/ws-jwt.guard';
 import { WsRolesGuard } from '@/auth/guards/ws-roles.guard';
 import { AuthSessionService } from '@/auth/guards/auth-session.service';
@@ -24,6 +23,8 @@ import { CreateSolicitacoesDto } from './dto/create-solicitacoes.dto';
 import { QuerySolicitacoesFilterDto } from './dto/query-solicitacoes.dto';
 import { ResponderSolicitacoesDto } from './dto/response-solicitacoes.dto';
 import { ehPerfilReceptor } from './entities/query-solicitacoes.const';
+import { socketCors } from '@/config/socket-cors';
+import { extrairTokenDoSocket } from '@/auth/guards/ws-token.util';
 
 const SALA_GESTAO = 'gestao:solicitacoes';
 
@@ -72,15 +73,16 @@ interface EscopoContadorDto {
 }
 
 type MarcarVisualizadaPayload =
-  string[] | { ids: string[]; solicitadoId?: string; tagAtivoId?: string };
+  | string[]
+  | { ids: string[]; solicitadoId?: string; tagAtivoId?: string };
 
 type CancelarPayload = string | { id: string; solicitanteId?: string };
 type ReabrirPayload = string | { id: string };
 type ResponderPayload = ResponderSolicitacoesDto & { solicitadoId?: string };
 
 @WebSocketGateway({
-  namespace: 'solicitacoes',
-  cors: { origin: CORS_ORIGINS, credentials: true },
+  namespace: '/solicitacoes',
+  cors: socketCors,
 })
 @UseGuards(WsJwtGuard, WsRolesGuard)
 export class SolicitacoesGateway
@@ -98,11 +100,10 @@ export class SolicitacoesGateway
   ) {}
 
   async handleConnection(client: Socket): Promise<void> {
-    const token = client.handshake.auth?.token as string | undefined;
+    const token = extrairTokenDoSocket(client);
     const user = token ? await this.session.authenticateToken(token) : null;
-
     if (!user) {
-      this.logger.warn(`Conexão recusada: ${client.id}`);
+      this.logger.warn(`Conexão recusada: ${client.id} — sem token válido`);
       client.disconnect(true);
       return;
     }
@@ -110,7 +111,6 @@ export class SolicitacoesGateway
     client.data.user = user;
     client.join(salaUsuario(user.userId));
 
-    /* ---------- terminal: entra na sala da tag do ativo ---------- */
     const tagAtivoId = tagDoUsuario(user);
     if (tagAtivoId) {
       client.join(salaTag(tagAtivoId));
@@ -159,9 +159,6 @@ export class SolicitacoesGateway
     this.logger.log(`Cliente desconectado: ${client.id}`);
   }
 
-  /* ==================== SALAS ==================== */
-
-  /** O cliente declara sua tag explicitamente (reforça o que veio no token). */
   @Roles(ROLES.OPE1, ROLES.TER1, ROLES.SUP1, ROLES.GER1, ROLES.ADN1, ROLES.DIS1)
   @SubscribeMessage('entrarNaTag')
   entrarNaTag(
@@ -185,8 +182,6 @@ export class SolicitacoesGateway
 
     return { entrou: true, sala: salaTag(tagAtivoId) };
   }
-
-  /* ==================== ESCRITA ==================== */
 
   @Roles(ROLES.OPE1, ROLES.TER1, ROLES.SUP1, ROLES.GER1, ROLES.ADN1)
   @SubscribeMessage('createSolicitacao')
@@ -230,8 +225,6 @@ export class SolicitacoesGateway
     const id = extrairId(payload);
     return this.solicitacoesService.reabrir(user.userId, id);
   }
-
-  /* ==================== LEITURA ==================== */
 
   @Roles(ROLES.OPE1, ROLES.SUP1, ROLES.GER1, ROLES.ADN1, ROLES.TER1)
   @SubscribeMessage('findAllSolicitacoes')
@@ -313,21 +306,6 @@ export class SolicitacoesGateway
     return this.solicitacoesService.listarTagsAtivoAlocadas(user.userId);
   }
 
-  /* ==================== PUSH ==================== */
-
-  /**
-   * REGRA DE OURO: cada destinatário recebe UM único evento por ação.
-   *
-   * O `.to()` encadeado deduplica salas DENTRO do mesmo emit. Por isso o
-   * supervisor, o autor e o posto vão juntos num emit só.
-   *
-   *   CRIADA      -> 'solicitacaoCriada'      (destino + posto)
-   *   VISUALIZADA -> 'solicitacaoVisualizada' (somente destino)
-   *   demais      -> 'solicitacaoAtualizada'  (destino + posto + autor)
-   *
-   * `origemSupervisor` viaja junto do objeto (computed no service), e é o
-   * que o terminal usa para dizer "o supervisor..." em vez de texto genérico.
-   */
   @OnEvent('solicitacao.alterada')
   async onSolicitacaoAlterada(payload: SolicitacaoEvento): Promise<void> {
     const { solicitacao, acao } = payload;
@@ -354,26 +332,21 @@ export class SolicitacoesGateway
       );
     }
 
-    /* ---------- 1. Criação: destino + posto (é a pendente que aparece) ---------- */
     if (acao === 'CRIADA') {
       let destino = this.server.to(salaDestino);
       if (salaPosto) destino = destino.to(salaPosto);
       destino.emit('solicitacaoCriada', solicitacao);
     } else if (acao === 'VISUALIZADA') {
-      /* ---------- 2. Leitura: só o dono, sem eco ao posto ---------- */
       this.server.to(salaDestino).emit('solicitacaoVisualizada', solicitacao);
     } else {
-      /* ---------- 3. Resposta/cancelamento/reabertura: um único emit ---------- */
       let destino = this.server.to(salaDestino);
       if (salaPosto) destino = destino.to(salaPosto);
       if (salaAutor) destino = destino.to(salaAutor);
       destino.emit('solicitacaoAtualizada', solicitacao);
     }
 
-    /* ---------- 4. Painel de gestão ---------- */
     this.server.to(SALA_GESTAO).emit('solicitacaoPainel', solicitacao);
 
-    /* ---------- 5. Contadores ---------- */
     const usuarios = new Set<string>([solicitacao.solicitadoId]);
     if (solicitacao.solicitanteId) usuarios.add(solicitacao.solicitanteId);
 

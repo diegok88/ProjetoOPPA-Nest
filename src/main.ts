@@ -9,12 +9,10 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import helmet from 'helmet';
-import { CORS_ORIGINS } from './config/cors-origins';
+import { isProduction, resolveCorsOrigins } from './config/cors-origins';
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('bootstrap');
-  logger.log('NODE_ENV =', JSON.stringify(process.env.NODE_ENV));
-  logger.log('[CORS] lista efetiva:', CORS_ORIGINS);
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
@@ -51,6 +49,48 @@ async function bootstrap(): Promise<void> {
   // Render fica atrás de proxy: sem isso, req.ip e req.secure ficam errados
   app.set('trust proxy', 1);
 
+  const corsOrigins = resolveCorsOrigins();
+  logger.log(
+    `[CORS] modo=${isProduction() ? 'producao' : 'dev'} origens=${corsOrigins.join(', ')}`,
+  );
+
+  app.enableCors({
+    origin: (origin, cb) => {
+      if (!origin) return cb(null, true);
+      if (corsOrigins.includes(origin)) return cb(null, true);
+      logger.warn(`[CORS] origem bloqueada: ${origin}`);
+      cb(null, false);
+    },
+    credentials: true,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'Accept',
+      'Origin',
+    ],
+  });
+
+  app.enableShutdownHooks();
+
+ const port = process.env.PORT ?? 3000;
+  await app.listen(port, '0.0.0.0');
+
+  const baseUrl = process.env.RENDER_EXTERNAL_URL ?? `http://localhost:${port}`;
+  const wsBaseUrl = baseUrl.replace(/^http/, 'ws');
+
+  logger.log(`🚀 Backend rodando em ${baseUrl}`);
+  logger.log(`🔌 WebSocket disponível em ${wsBaseUrl}/estado-ativo`);
+  logger.log(`🔌 WebSocket disponível em ${wsBaseUrl}/solicitacoes`);
+}
+
+bootstrap().catch((error) => {
+  new Logger('Bootstrap').error('Falha ao iniciar a aplicação', error);
+  process.exit(1);
+});
+
+/*
   app.enableCors({
     origin: (origin, cb) => {
       if (!origin) return cb(null, true);
@@ -66,19 +106,4 @@ async function bootstrap(): Promise<void> {
       'Origin',
     ],
   });
-
-  // Encerra conexões e cron jobs corretamente no SIGTERM do Render
-  app.enableShutdownHooks();
-
-  const port = process.env.PORT ?? 3000;
-  await app.listen(port, '0.0.0.0');
-  logger.log(
-    `🚀 Backend rodando em ${process.env.RENDER_EXTERNAL_URL ?? 'http://localhost'}:${port}`,
-  );
-  logger.log(`🔌 WebSocket disponível em ws://localhost:${port}/estado-ativo`);
-}
-
-bootstrap().catch((error) => {
-  new Logger('Bootstrap').error('Falha ao iniciar a aplicação', error);
-  process.exit(1);
-});
+*/
