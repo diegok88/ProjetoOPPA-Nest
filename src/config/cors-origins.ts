@@ -14,6 +14,7 @@ const PROD_ORIGINS: string[] = [
   'http://localhost',
   'https://localhost',
   'capacitor://localhost',
+  'http://127.0.0.1:5500',
 ];
 
 const parseOrigins = (value?: string): string[] =>
